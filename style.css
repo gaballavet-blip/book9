@@ -68,7 +68,7 @@ button{font:inherit;color:inherit}
 #bartitle{flex:1; display:flex; flex-direction:column; line-height:1.05; min-width:0}
 .bar-kicker{font-size:11px; letter-spacing:.16em; text-transform:uppercase; color:var(--accent); font-weight:600}
 .bar-name{font-size:17px; font-weight:600; letter-spacing:.01em; color:var(--teal); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
-#back{visibility:hidden}
+#back{visibility:visible}
 body.sub #back{visibility:visible}
 
 main{max-width:760px; margin:0 auto; padding:0 var(--pad) 72px}
