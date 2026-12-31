@@ -416,6 +416,20 @@
     resEl.innerHTML = html;
   }
 
+  /* ------------------------------------------------ motion */
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function setApp(html) {
+    if (reduceMotion) { app.innerHTML = html; return; }
+    if (document.startViewTransition) {
+      document.startViewTransition(function () { app.innerHTML = html; });
+      return;
+    }
+    app.innerHTML = html;
+    app.classList.remove('app-in');
+    void app.offsetWidth;
+    app.classList.add('app-in');
+  }
+
   /* ------------------------------------------------ router */
   function route() {
     var hash = location.hash.replace(/^#/, '');
@@ -423,7 +437,7 @@
     document.body.classList.remove('sub');
     if (parts[0] === 't' && parts[1]) {
       var n = parseInt(parts[1], 10);
-      app.innerHTML = topicPage(n, parts[2]);
+      setApp(topicPage(n, parts[2]));
       document.body.classList.add('sub');
       var t = topicByNum(n);
       barTitle.innerHTML = '<span class="bar-kicker">Topic ' + n + '</span><span class="bar-name">' + esc(t ? t.title : '') + '</span>';
@@ -435,13 +449,13 @@
       }
     } else if (parts[0] === 'map') {
       var axis = parts[1] ? decodeURIComponent(parts[1]) : '';
-      app.innerHTML = mapPage(axis);
+      setApp(mapPage(axis));
       document.body.classList.add('sub');
       barTitle.innerHTML = '<span class="bar-kicker">Chapter ' + B.chapter + '</span><span class="bar-name">The chapter map</span>';
       document.title = 'The chapter map \u2014 Chapter ' + B.chapter;
       window.scrollTo(0, 0);
     } else {
-      app.innerHTML = home();
+      setApp(home());
       barTitle.innerHTML = '<span class="bar-kicker">Chapter ' + B.chapter + '</span><span class="bar-name">' + esc(B.title) + '</span>';
       document.title = 'Chapter ' + B.chapter + ' \u00b7 ' + B.title + ' \u2014 Pathology with Sketches';
       window.scrollTo(0, 0);
@@ -458,7 +472,7 @@
       lb.hidden = false;
       return;
     }
-    if (t === lb || t === lbimg) { lb.hidden = true; return; }
+    if (t === lb) { lb.hidden = true; return; }
 
     var opt = t.closest && t.closest('.opt');
     if (opt) {
@@ -522,6 +536,61 @@
     var a = e.target.closest && e.target.closest('.res');
     if (a) searchEl.hidden = true;
   });
+
+
+  /* ------------------------------------------------ zoom and pan in the lightbox */
+  (function () {
+    var scale = 1, tx = 0, ty = 0, startDist = 0, startScale = 1, startX = 0, startY = 0, panning = false;
+    function apply() {
+      lbimg.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + scale + ')';
+      lbimg.style.cursor = scale > 1 ? 'grab' : 'zoom-in';
+    }
+    function reset() { scale = 1; tx = 0; ty = 0; apply(); }
+    function clampPan() {
+      var r = lbimg.getBoundingClientRect();
+      var maxX = Math.max(0, (r.width - lb.clientWidth) / 2);
+      var maxY = Math.max(0, (r.height - lb.clientHeight) / 2);
+      tx = Math.min(maxX, Math.max(-maxX, tx));
+      ty = Math.min(maxY, Math.max(-maxY, ty));
+    }
+    function dist(t) { return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY); }
+    lb.addEventListener('touchstart', function (e) {
+      if (e.touches.length === 2) { startDist = dist(e.touches); startScale = scale; e.preventDefault(); }
+      else if (e.touches.length === 1 && scale > 1) {
+        panning = true; startX = e.touches[0].clientX - tx; startY = e.touches[0].clientY - ty; e.preventDefault();
+      }
+    }, { passive: false });
+    lb.addEventListener('touchmove', function (e) {
+      if (e.touches.length === 2 && startDist) {
+        scale = Math.min(5, Math.max(1, startScale * dist(e.touches) / startDist));
+        apply(); e.preventDefault();
+      } else if (panning && e.touches.length === 1) {
+        tx = e.touches[0].clientX - startX; ty = e.touches[0].clientY - startY;
+        clampPan(); apply(); e.preventDefault();
+      }
+    }, { passive: false });
+    lb.addEventListener('touchend', function (e) {
+      if (e.touches.length === 0) { panning = false; startDist = 0; if (scale < 1.05) reset(); }
+    });
+    lb.addEventListener('wheel', function (e) {
+      if (!lb.hidden) { e.preventDefault(); scale = Math.min(5, Math.max(1, scale * (e.deltaY < 0 ? 1.12 : 0.89))); if (scale < 1.05) reset(); else { clampPan(); apply(); } }
+    }, { passive: false });
+    lb.addEventListener('dblclick', function (e) {
+      if (e.target !== lbimg) return;
+      if (scale > 1) reset(); else { scale = 2.2; apply(); }
+    });
+    var lastTap = 0;
+    lbimg.addEventListener('touchend', function () {
+      var now = Date.now();
+      if (now - lastTap < 300) { if (scale > 1) reset(); else scale = 2.2, apply(); }
+      lastTap = now;
+    });
+    var _open = null;
+    document.addEventListener('click', function (ev) {
+      var z = ev.target.closest && ev.target.closest('img[data-zoom]');
+      if (z) { reset(); }
+    }, true);
+  })();
 
   window.addEventListener('hashchange', route);
   route();
