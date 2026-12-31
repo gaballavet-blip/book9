@@ -1,6 +1,6 @@
 /* Chapter 9 · Gastrointestinal Tract — interactive reader */
 (function () {
-  var STUDENTS_URL = "https://gaballavet-blip.github.io/site/students.html";
+  var STUDENTS_URL = /\.pages\.dev$/.test(location.hostname) ? "/students" : "https://gaballavet-blip.github.io/site/students.html";
   'use strict';
 
   var B = window.BOOK;
